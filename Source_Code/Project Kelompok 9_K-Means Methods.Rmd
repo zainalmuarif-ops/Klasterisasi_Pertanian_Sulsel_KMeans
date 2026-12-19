@@ -1,0 +1,569 @@
+---
+title: "Klasterisasi Karakteristik Pertanian Kabupaten/Kota di Sulawesi Selatan Berdasarkan Indikator Panen dan Struktur Penggunaan Lahan dengan Algoritma K-Means"
+author: "Kelompok 9"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    number_sections: false
+---
+
+```{=html}
+<style>
+p {
+  text-align: justify;
+}
+</style>
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.path = "Image/", dpi = 150)  # semua grafik otomatis tersimpan di folder Image/
+```
+
+```{r}
+library(tidyverse)            # wrangling + ggplot2
+library(readxl)               # baca Excel
+library(cluster)              # silhouette
+library(factoextra)           # visualisasi klaster
+library(PerformanceAnalytics) # matriks korelasi
+library(mclust)               # adjustedRandIndex (bootstrap dan perbandingan)
+library(fmsb)                 # radar chart
+library(scales)               # alpha()
+library(writexl)              # simpan hasil
+```
+
+# Pendahuluan
+
+## Latar Belakang
+
+Sektor pertanian merupakan salah satu penopang utama perekonomian dan ketahanan pangan di Provinsi Sulawesi Selatan. Provinsi ini dikenal sebagai salah satu sentra produksi padi di Indonesia, sehingga ketersediaan data dan pemahaman yang baik tentang kondisi pertanian antarwilayahnya penting bagi perencanaan pembangunan. Namun, 24 kabupaten/kota di Sulawesi Selatan memiliki kondisi geografis yang sangat beragam, mulai dari dataran rendah dan pesisir, wilayah perkotaan, hingga daerah pegunungan dan kawasan hutan. Keragaman ini membuat struktur penggunaan lahan dan kinerja panen antarwilayah berbeda, sehingga kebijakan yang seragam untuk seluruh provinsi kurang tepat sasaran.
+
+Salah satu pendekatan untuk memahami keragaman tersebut adalah analisis klaster (*cluster analysis*), yaitu metode pembelajaran tak terawasi (*unsupervised learning*) yang mengelompokkan objek berdasarkan kemiripan karakteristiknya. Wilayah yang berada dalam satu klaster memiliki karakteristik pertanian yang mirip, sedangkan wilayah pada klaster berbeda memiliki karakteristik yang berbeda. Hasil pengelompokan dapat dipakai sebagai dasar menyusun program yang disesuaikan dengan kebutuhan tiap kelompok wilayah.
+
+Algoritma K-Means dipilih karena sederhana, efisien, dan banyak digunakan untuk data numerik. Penelitian ini mengelompokkan kabupaten/kota di Sulawesi Selatan berdasarkan indikator panen (luas panen dan produktivitas) serta struktur penggunaan lahan (tegal, ladang, perkebunan, hutan rakyat, padang rumput, dan hutan negara). Untuk menilai ketepatan dan keandalan hasilnya, klasterisasi dilengkapi dengan validasi menggunakan *silhouette*, perbandingan dengan *hierarchical clustering* metode Ward, dan uji stabilitas dengan *bootstrap*.
+
+## Rumusan Masalah
+
+1.  Bagaimana hubungan antarindikator panen dan penggunaan lahan, dan indikator mana yang perlu dibuang karena redundan atau multikolinear?
+2.  Berapa jumlah klaster optimal untuk mengelompokkan kabupaten/kota di Sulawesi Selatan berdasarkan karakteristik pertaniannya?
+3.  Bagaimana komposisi dan karakteristik setiap klaster yang terbentuk dengan algoritma K-Means?
+4.  Seberapa baik kualitas dan stabilitas klaster yang dihasilkan?
+
+## Tujuan
+
+1.  Menyeleksi variabel yang layak digunakan dengan memeriksa korelasi dan multikolinearitas.
+2.  Menentukan jumlah klaster optimal menggunakan nilai rata-rata silhouette dan *elbow* (WSS).
+3.  Mengelompokkan 24 kabupaten/kota dengan K-Means dan menguraikan profil setiap klaster.
+4.  Menilai kualitas klaster dengan silhouette, membandingkannya dengan metode Ward, dan mengujinya dengan *bootstrap*.
+
+## Manfaat
+
+1.  **Bagi pemerintah daerah dan instansi terkait:** menjadi masukan dalam merumuskan kebijakan pertanian, tata ruang, dan pengelolaan lahan yang disesuaikan dengan karakter tiap kelompok wilayah.
+2.  **Bagi akademisi dan peneliti:** menjadi contoh penerapan klasterisasi dengan tahap seleksi variabel dan validasi yang lengkap dalam R.
+3.  **Bagi penulis:** melatih penerapan metode statistika multivariat pada data nyata.
+
+## Batasan Masalah
+
+Analisis mencakup 24 kabupaten/kota di Sulawesi Selatan menggunakan data pertanian tahun 2025. Variabel yang digunakan untuk klasterisasi adalah variabel terseleksi setelah pemeriksaan korelasi dan multikolinearitas. Algoritma utama yang digunakan adalah K-Means, sedangkan *hierarchical clustering* metode Ward hanya sebagai pembanding.
+
+# Metodologi
+
+## Data
+
+Data yang digunakan adalah data sekunder di bidang pertanian 24 kabupaten/kota di Sulawesi Selatan tahun 2025, Data diperoleh dari Badan Pusat Statistik (BPS) Provinsi Sulawesi Selatan, dengan buku yang berjudul “Provinsi Sulawesi Selatan Dalam Angka 2026”. Pada penelian ini terdapat 11 indikator awal (X1 sampai X11).
+
+## Metode yang Digunakan
+
+**Standardisasi dan jarak.** Data distandarisasi dengan *z-score*, $z_{ij} = (x_{ij} - \bar{x}_j)/s_j$, agar setiap variabel berada pada skala yang sama dan variabel berskala besar tidak mendominasi jarak. Kemiripan antarwilayah diukur dengan jarak Euclidean.
+
+**Seleksi variabel.** Variabel yang berkorelasi sangat tinggi membawa informasi yang sama. Multikolinearitas diperiksa dengan korelasi dan *Variance Inflation Factor* (VIF), dengan nilai VIF di atas 10 dianggap serius.
+
+**K-Means.** K-Means adalah metode klasterisasi non-hierarkis yang mengelompokkan data ke dalam $k$ klaster berdasarkan kedekatan jarak terhadap pusat klaster (*centroid*), dengan meminimalkan jumlah kuadrat jarak dalam klaster (*Within Cluster Sum of Squares*/WSS). Digunakan `set.seed(123)` dan `nstart = 50` agar hasil stabil.
+
+**Jumlah klaster dan silhouette.** Jumlah klaster ditentukan dengan rata-rata silhouette dan metode *elbow* (WSS). Nilai silhouette berkisar dari $-1$ sampai $1$; nilai negatif menunjukkan objek kemungkinan lebih cocok pada klaster lain. Rata-rata di atas 0,70 menunjukkan struktur kuat, 0,50 sampai 0,70 wajar, 0,25 sampai 0,50 lemah, dan di bawah 0,25 tidak terstruktur (Kaufman & Rousseeuw, 1990).
+
+**Pembanding dan stabilitas.** *Hierarchical clustering* metode Ward menjadi pembanding terhadap K-Means. Kesesuaian dua pengelompokan diukur dengan *Adjusted Rand Index* (ARI; 1 berarti identik, mendekati 0 berarti setara acak). Stabilitas klaster diuji dengan *bootstrap*: sampel diambil dengan pengembalian, dikelompokkan ulang, lalu dibandingkan dengan klaster asli menggunakan ARI.
+
+## Tahapan Analisis
+
+1.  **Input dan eksplorasi data:** membaca data, ringkasan statistik, dan boxplot untuk melihat sebaran serta pencilan.
+2.  **Seleksi variabel:** memeriksa matriks korelasi dan VIF, lalu membuang variabel redundan. Variabel yang dipertahankan: X1, X2, X5, X6, X7, X8, X9, dan X10.
+3.  **Standardisasi:** *z-score* pada variabel terseleksi.
+4.  **Jarak antarobservasi:** jarak Euclidean dan visualisasinya.
+5.  **Penentuan jumlah klaster:** rata-rata silhouette dan *elbow* (WSS) untuk $k = 2$ sampai $8$.
+6.  **Klasterisasi K-Means:** dengan `set.seed(123)` dan `nstart = 50`, lalu penyusunan profil klaster dan rasio terhadap rata-rata provinsi.
+7.  **Validasi:** nilai silhouette per observasi dan per klaster.
+8.  **Pembanding:** *hierarchical clustering* Ward dengan $k = 3$ dan ARI terhadap K-Means.
+9.  **Uji stabilitas:** *bootstrap* sebanyak 500 kali dengan ARI.
+10. **Visualisasi dan interpretasi:** peta, *radar chart*, *barplot*, boxplot per klaster, dan *heatmap*.
+
+## Perangkat Lunak
+
+Analisis dilakukan dengan R dan paket `tidyverse`, `readxl`, `cluster`, `factoextra`, `PerformanceAnalytics`, `mclust`, `fmsb`, `sf`, dan `ggrepel`.
+
+# Input Data (Wrangling)
+
+Keterangan variabel (urutan kolom pada sheet `Data_Analisis`):
+
+| Kode | Indikator                   |
+|------|-----------------------------|
+| X1   | Luas Panen                  |
+| X2   | Produktivitas               |
+| X3   | Produksi Padi               |
+| X4   | Produksi Beras              |
+| X5   | Tegal                       |
+| X6   | Ladang                      |
+| X7   | Perkebunan                  |
+| X8   | Hutan Rakyat                |
+| X9   | Padang Rumput               |
+| X10  | Hutan Negara                |
+| X11  | Lahan Pertanian Bukan Sawah |
+
+```{r}
+# 12 kolom pertama = nama wilayah + X1..X11 (keterangan variabel di sebelah kanan tidak ikut dibaca)
+tani <- read_excel("Data_Pertanian_Sulawesi_Selatan_2024_2025.xlsx",
+                   sheet = "Data_Analisis", na = c("", "-")) %>%
+  select(1:12) %>%
+  rename(Wilayah = 1) %>%
+  filter(!is.na(Wilayah)) %>%
+  mutate(across(starts_with("X"), as.numeric))
+
+stopifnot(nrow(tani) == 24)   # harus 24 kabupaten/kota
+colSums(is.na(tani))          # cek data kosong
+tani
+```
+
+## Ringkasan Data
+
+```{r}
+index <- tani %>% select(starts_with("X")) %>% as.data.frame()
+rownames(index) <- tani$Wilayah
+summary(index)
+```
+
+**Interpretasi:** Ringkasan lima angka menunjukkan skala antarvariabel sangat berbeda: produktivitas (X2) bernilai puluhan, sedangkan luas lahan dan produksi bernilai ribuan hingga ratusan ribu. Pada sebagian besar variabel, nilai rata-rata (*mean*) berada di atas median dan nilai maksimum jauh melampaui kuartil ketiga. Pola ini menandakan sebaran menjulur ke kanan, yaitu sebagian kecil kabupaten/kota memiliki nilai sangat besar sehingga menarik rata-rata ke atas. Perbedaan skala dan adanya nilai ekstrem ini menjadi alasan data perlu distandarisasi sebelum dilakukan klasterisasi berbasis jarak.
+
+```{r eda-boxplot}
+# Data distandarisasi agar semua variabel terlihat dalam satu skala
+boxplot(scale(index),
+        main   = "Boxplot Indikator Pertanian (distandarisasi)",
+        col    = "#F8C630",
+        border = "#00796B",
+        las    = 2)
+```
+
+**Interpretasi:** Setelah distandarisasi, seluruh indikator dapat dibandingkan dalam satu skala. Hampir semua variabel memiliki pencilan di sisi atas. Hutan negara (X10) menunjukkan pencilan paling jauh karena Luwu Utara dan Luwu Timur memiliki kawasan hutan negara jauh di atas wilayah lain. Variabel luas panen (X1), produksi padi (X3), dan produksi beras (X4) juga menyebar lebar karena sentra padi seperti Bone dan Wajo menghasilkan nilai yang jauh lebih tinggi dibanding kabupaten/kota lainnya. Keberadaan pencilan ini bukan kesalahan data, melainkan cerminan perbedaan struktur pertanian antarwilayah, sehingga pencilan dipertahankan dan menjadi dasar terbentuknya klaster tersendiri.
+
+# Seleksi Variabel
+
+## Matriks Korelasi
+
+```{r korelasi-awal}
+round(cor(index, method = "pearson"), 2)
+chart.Correlation(index)
+```
+
+**Interpretasi:** Matriks korelasi memperlihatkan adanya redundansi antarvariabel. Produksi padi (X3) dan produksi beras (X4) berkorelasi sempurna (r = 1,00), serta X3 sangat erat dengan luas panen (X1) (r = 0,99). Lahan pertanian bukan sawah (X11) juga berkorelasi sangat tinggi dengan hutan negara (X10) (r = 0,93). Sebaliknya, luas panen (X1) dan produktivitas (X2) hampir tidak berkorelasi (r = 0,17), sehingga keduanya membawa informasi yang berbeda. Histogram pada diagonal menunjukkan sebaran yang menjulur ke kanan, sejalan dengan hasil ringkasan data dan boxplot.
+
+Daftar pasangan variabel dengan korelasi tinggi (\|r\| ≥ 0,8):
+
+```{r}
+kor <- cor(index, method = "pearson")
+kor_tinggi <- which(abs(kor) >= 0.8 & upper.tri(kor), arr.ind = TRUE)
+data.frame(Var1 = rownames(kor)[kor_tinggi[, 1]],
+           Var2 = colnames(kor)[kor_tinggi[, 2]],
+           r    = round(kor[kor_tinggi], 3)) %>%
+  arrange(desc(abs(r)))
+```
+
+**Interpretasi:** Tabel ini memuat pasangan variabel dengan \|r\| ≥ 0,8. Pasangan yang muncul adalah pasangan yang secara substansi saling mengulang: X3–X4 (r = 1,00; konversi padi ke beras), X1–X3 dan X1–X4 (r = 0,99; luas panen menentukan produksi), serta X10–X11 (r = 0,93; hutan negara merupakan komponen terbesar lahan bukan sawah). Pasangan ini menjadi kandidat variabel yang dibuang agar tidak ada informasi yang terhitung ganda dalam perhitungan jarak.
+
+Pemeriksaan hubungan X4 dengan X3 (jika rasio konstan, X4 hanya duplikat X3 dengan faktor konversi):
+
+```{r}
+summary(index$X4 / index$X3)
+```
+
+**Interpretasi:** Nilai minimum, median, rata-rata, dan maksimum rasio X4/X3 hampir identik (sekitar 0,5738). Artinya rasio konstan pada seluruh kabupaten/kota, sehingga X4 hanyalah X3 dikalikan faktor konversi dan tidak menambah informasi baru. X4 dibuang dari analisis.
+
+## VIF (multikolinearitas), seluruh variabel
+
+Karena X3 dan X4 berkorelasi sempurna, matriks korelasi hampir singular sehingga `solve()` bisa gagal atau menghasilkan nilai sangat besar. Itu sendiri sudah menjadi bukti redundansi.
+
+```{r}
+vif_all <- tryCatch(
+  round(diag(solve(cor(index), tol = 1e-25)), 1),
+  error = function(e) "Matriks korelasi singular (X3 dan X4 berkorelasi sempurna)"
+)
+vif_all   # VIF > 10 = multikolinearitas tinggi
+```
+
+**Interpretasi:** Karena X3 dan X4 berkorelasi sempurna, matriks korelasi bersifat singular atau menghasilkan VIF yang sangat besar. VIF X3 dan X4 mencapai orde 10\^11, sedangkan X1, X10, dan X11 masing-masing juga di atas 200, jauh melampaui batas 10, sehingga multikolinearitas tergolong berat. Jika dibiarkan, informasi produksi dan luas panen akan terhitung berulang dan mendominasi jarak antarwilayah, sehingga klaster yang terbentuk bias terhadap dimensi tersebut.
+
+Variabel yang dibuang: **X3, X4, X11**.
+
+-   **X4 (Produksi Beras)**: r = 1,000 dengan X3; X4 = 0,5738 × X3 pada semua baris, jadi hanya duplikat dengan faktor konversi.
+-   **X3 (Produksi Padi)**: r = 0,99 dengan X1 dan secara definisi merupakan hasil kali luas panen (X1) dan produktivitas (X2). Informasinya sudah terwakili oleh X1 dan X2, yang justru hampir tidak berkorelasi (r = 0,17).
+-   **X11 (Lahan Pertanian Bukan Sawah)**: merupakan total, sehingga mengulang komponennya (X5 sampai X10), dan r = 0,93 dengan X10. Komponen dipertahankan karena lebih informatif untuk membedakan karakter wilayah.
+
+Variabel yang dipertahankan: **X1, X2, X5, X6, X7, X8, X9, X10**.
+
+```{r korelasi-seleksi}
+data_seleksi <- index %>% dplyr::select(X1, X2, X5, X6, X7, X8, X9, X10)
+cor_sel <- cor(data_seleksi, method = "pearson")
+chart.Correlation(data_seleksi)
+
+round(diag(solve(cor_sel)), 2)                           # VIF variabel terseleksi
+max(abs(cor_sel[upper.tri(cor_sel)]))                    # korelasi terbesar setelah seleksi
+```
+
+**Interpretasi:** Setelah seleksi, korelasi maksimum antarvariabel adalah `r round(max(abs(cor_sel[upper.tri(cor_sel)])), 2)` dan VIF terbesar adalah `r round(max(diag(solve(cor_sel))), 2)`. Seluruh VIF berada di bawah batas 10 (bahkan di bawah 5), sehingga tidak ada lagi masalah multikolinearitas yang serius. Karena itu K-Means dijalankan langsung pada data terstandarisasi.
+
+# K-Means Clustering
+
+## Standardisasi Data
+
+Variabel berbeda skala sangat jauh (misalnya X2 berkisar puluhan, X10 ratusan ribu), sehingga data harus distandarisasi (z-score) sebelum K-Means.
+
+```{r}
+Z <- scale(data_seleksi)
+round(colMeans(Z), 3)
+apply(Z, 2, sd)
+```
+
+**Interpretasi:** Rata-rata setiap variabel setelah standardisasi adalah 0 dan simpangan bakunya 1. Dengan demikian seluruh variabel berada pada skala yang sama dan memberi kontribusi setara dalam perhitungan jarak Euclidean, tanpa didominasi variabel berskala besar seperti hutan negara.
+
+## Jarak Antar Observasi
+
+```{r jarak}
+jarak <- get_dist(Z)
+fviz_dist(jarak, gradient = list(low = "#00AFBB", mid = "white", high = "#FC4E07"))
+```
+
+**Interpretasi:** Warna biru kehijauan menunjukkan wilayah yang mirip (jarak kecil), sedangkan warna oranye-merah menunjukkan wilayah yang berbeda jauh. Luwu Utara dan Luwu Timur tampak berwarna merah terhadap hampir semua wilayah lain, tetapi relatif dekat satu sama lain. Ini menjadi indikasi awal bahwa keduanya membentuk kelompok tersendiri. Terlihat pula blok wilayah dengan jarak kecil yang mengindikasikan kelompok wilayah berlahan terbatas, serta blok lain yang berisi sentra padi.
+
+## Penentuan Banyak Klaster Optimal
+
+```{r jumlah-klaster}
+set.seed(123)
+fviz_nbclust(Z, kmeans, method = "silhouette", nstart = 50, k.max = 8)
+fviz_nbclust(Z, kmeans, method = "wss", nstart = 50, k.max = 8)
+```
+
+**Interpretasi:** Pada grafik silhouette, rata-rata nilai tertinggi dicapai pada k = 3, sehingga jumlah klaster optimal menurut kriteria ini adalah tiga. Selisihnya tipis dibanding k = 5 (sekitar 0,277), k = 4 (sekitar 0,262), dan k = 2 (sekitar 0,261). Pada grafik WSS (*elbow*), jumlah kuadrat dalam klaster turun halus dari sekitar 128 (k = 2) ke 100 (k = 3), 82 (k = 4), dan seterusnya tanpa titik siku yang tegas. Karena itu silhouette dijadikan kriteria utama dan WSS sebagai pendukung. Pemilihan k = 3 juga masuk akal secara substansi, sebab menghasilkan tiga karakter wilayah yang mudah ditafsirkan.
+
+Tabel silhouette per k:
+
+```{r}
+set.seed(123)
+sil_k <- sapply(2:8, function(k) {
+  kmk <- kmeans(Z, centers = k, nstart = 50)
+  mean(silhouette(kmk$cluster, dist(Z))[, 3])
+})
+data.frame(k = 2:8, silhouette = round(sil_k, 3))
+```
+
+**Interpretasi:** Rata-rata silhouette tertinggi jatuh pada **k = 3** dengan nilai `r round(max(sil_k), 3)`. Nilai ini menunjukkan struktur klaster yang `r ifelse(max(sil_k) > 0.7, 'kuat', ifelse(max(sil_k) > 0.5, 'cukup baik (wajar)', ifelse(max(sil_k) > 0.25, 'lemah namun masih dapat diterima', 'tidak terstruktur')))` menurut pedoman Kaufman dan Rousseeuw (\> 0,7 kuat; 0,5 sampai 0,7 wajar; 0,25 sampai 0,5 lemah). Selisih dengan k lain kecil (k = 5 sekitar 0,277; k = 4 dan k = 2 sekitar 0,26), sehingga pemilihan k = 3 lebih tepat dipandang sebagai pilihan yang paling masuk akal secara statistik dan substansi, bukan pemisahan yang sangat tegas. Nilai silhouette turun tajam pada k ≥ 7 karena klaster menjadi terlalu kecil.
+
+## Pembentukan Klaster
+
+```{r}
+k_final <- 3    # opsional ubah ke 4 atau 5 untuk membandingkan
+
+set.seed(123)
+km <- kmeans(Z, centers = k_final, nstart = 50)
+
+if (k_final == 3) {
+  ord <- unname(km$cluster[c("Luwu Utara", "Kota Makassar", "Bone")])
+  if (length(unique(ord)) == 3) {
+    km$cluster  <- match(km$cluster, ord)
+    km$centers  <- km$centers[ord, ]
+    km$size     <- km$size[ord]
+    km$withinss <- km$withinss[ord]
+  }
+}
+km
+```
+
+**Interpretasi:** K-Means dengan k = 3 menghasilkan tiga klaster berukuran 2, 12, dan 10 wilayah. Klaster 1 hanya berisi Luwu Utara dan Luwu Timur, klaster 2 berisi 12 wilayah berlahan terbatas, dan klaster 3 berisi 10 wilayah sentra padi dan lahan kering beragam. Rasio *between_SS / total_SS* sebesar `r round(100 * km$betweenss / km$totss, 1)`% berarti sekitar separuh keragaman data dijelaskan oleh perbedaan antarklaster, sedangkan sisanya adalah keragaman di dalam klaster. Pemisahannya tergolong sedang, bukan sangat tegas. Pemakaian `nstart = 50` dan `set.seed(123)` membuat hasil stabil dan dapat direproduksi. Penomoran klaster diurutkan secara tetap agar konsisten pada seluruh visualisasi.
+
+## Visualisasi Klaster
+
+```{r plot-klaster}
+fviz_cluster(km, data = Z, repel = TRUE)
+```
+
+**Interpretasi:** Grafik memproyeksikan data ke dua komponen utama; Dim1 menjelaskan sekitar 42,5% dan Dim2 sekitar 19,4% keragaman, jadi bersama-sama sekitar 62%. Sisa keragaman tidak tampak pada grafik, sehingga tumpang tindih antarklaster di plot dapat berbeda dari jarak sebenarnya. Ketiga klaster tampak terpisah. Klaster 1 (Luwu Utara dan Luwu Timur) berada jauh dari klaster lain karena nilai hutan negara dan perkebunan yang ekstrem. Klaster 2 dan klaster 3 lebih berdekatan, dengan sedikit daerah yang saling mendekat di perbatasan, sehingga pemisahan keduanya tidak setegas klaster 1. Klaster 3 menyebar lebih luas yang menunjukkan keragaman internal di antara sentra padi.
+
+## Silhouette Score
+
+```{r silhouette}
+sil_km <- silhouette(km$cluster, dist(Z))
+mean_sil <- mean(sil_km[, 3])
+cat("Rata-rata silhouette K-Means (k =", k_final, "):", round(mean_sil, 3), "\n")
+tapply(sil_km[, 3], km$cluster, mean)   # per klaster
+fviz_silhouette(sil_km)
+
+# wilayah dengan silhouette negatif (berada di perbatasan klaster)
+sil_df <- data.frame(Wilayah = rownames(Z), cluster = km$cluster, sil = round(sil_km[, 3], 3))
+sil_df %>% filter(sil < 0) %>% arrange(sil)
+```
+
+**Interpretasi:** Rata-rata silhouette K-Means (k = 3) adalah `r round(mean_sil, 3)`, termasuk kategori `r ifelse(mean_sil > 0.7, 'kuat', ifelse(mean_sil > 0.5, 'cukup baik (wajar)', ifelse(mean_sil > 0.25, 'lemah namun masih dapat diterima', 'tidak terstruktur')))`. Rata-rata silhouette per klaster (urutan klaster 1, 2, 3) berturut-turut adalah `r paste(round(tapply(sil_km[, 3], km$cluster, mean), 3), collapse = "; ")`. Klaster 2 paling padat dan terpisah (sekitar 0,46). Klaster 1 (sekitar 0,31) perlu dibaca hati-hati karena hanya beranggotakan dua wilayah. Klaster 3 sangat lemah (sekitar 0,07), yang berarti anggotanya beragam dan sebagian berdekatan dengan klaster lain. Tabel terakhir menampilkan tiga wilayah bersilhouette negatif, semuanya anggota klaster 3: Maros, Sidenreng Rappang, dan Toraja Utara. Ketiganya berada di perbatasan sehingga kemungkinan lebih mirip dengan klaster lain pada sebagian indikator, dan layak dipandang sebagai wilayah transisi. Secara keseluruhan struktur klaster bersifat lemah, sehingga hasil sebaiknya ditafsirkan sebagai pengelompokan karakter wilayah yang bersifat indikatif.
+
+## Data Frame Hasil Pengelompokan
+
+```{r}
+hasil_km <- data.frame(tani, cluster_km = km$cluster)
+
+# anggota tiap klaster
+split(hasil_km$Wilayah, hasil_km$cluster_km)
+
+# profil rata-rata tiap klaster (variabel terseleksi)
+vars_km <- c("X1", "X2", "X5", "X6", "X7", "X8", "X9", "X10")
+profil <- hasil_km %>%
+  group_by(cluster_km) %>%
+  summarise(n = n(), across(all_of(vars_km), ~ round(mean(.x), 1)))
+profil
+
+# rasio terhadap rata-rata seluruh Sulawesi Selatan (1,0 = sama dengan rata-rata provinsi)
+rasio <- sweep(as.matrix(profil[, vars_km]), 2, colMeans(data_seleksi), "/")
+rownames(rasio) <- paste0("Klaster ", profil$cluster_km)
+round(rasio, 2)
+```
+
+**Interpretasi:** Rasio terhadap rata-rata provinsi memudahkan pembacaan karakter klaster (1,0 berarti sama dengan rata-rata Sulawesi Selatan).
+
+-   **Klaster 1:** hutan negara sekitar 8 kali dan perkebunan sekitar 2 kali rata-rata provinsi, produktivitas tertinggi (sekitar 58,6), tetapi luas panen di bawah rata-rata (rasio 0,83).
+-   **Klaster 2:** hampir semua jenis lahan jauh di bawah rata-rata (rasio 0,2 sampai 0,6), sedangkan produktivitas mendekati rata-rata (0,98).
+-   **Klaster 3:** luas panen sekitar 1,67 kali rata-rata provinsi, dengan ladang, padang rumput, tegal, dan hutan rakyat tertinggi atau sangat tinggi, dan produktivitas sama dengan rata-rata (1,00).
+
+```{r}
+write_xlsx(hasil_km, "Hasil_KMeans_Pertanian_Sulsel.xlsx")
+```
+
+# Uji Stabilitas Klaster dengan Bootstrap
+
+Prosedur: ambil sampel bootstrap wilayah (dengan pengembalian), jalankan K-Means pada sampel itu, lalu tetapkan seluruh 24 wilayah ke pusat klaster terdekat. Hasilnya dibandingkan dengan klaster asli memakai Adjusted Rand Index (ARI). ARI mendekati 1 berarti klaster stabil.
+
+```{r}
+assign_to_centers <- function(X, centers) {
+  k <- nrow(centers)
+  d <- as.matrix(dist(rbind(centers, X)))[-seq_len(k), seq_len(k)]
+  max.col(-d)
+}
+
+set.seed(123)
+B <- 500
+ari_boot <- replicate(B, {
+  idx <- sample(nrow(Z), replace = TRUE)
+  kb  <- kmeans(Z[idx, ], centers = k_final, nstart = 10)
+  adjustedRandIndex(assign_to_centers(Z, kb$centers), km$cluster)
+})
+
+c(rata_rata = mean(ari_boot), sd = sd(ari_boot))
+quantile(ari_boot, c(0.025, 0.5, 0.975))
+```
+
+```{r bootstrap}
+ggplot(tibble(ARI = ari_boot), aes(ARI)) +
+  geom_histogram(bins = 30, fill = "#F8C630", color = "white") +
+  geom_vline(xintercept = mean(ari_boot), linetype = "dashed", color = "#F6416C", linewidth = 1) +
+  labs(title = "Distribusi ARI Bootstrap (B = 500)",
+       x = "Adjusted Rand Index", y = "Frekuensi") +
+  theme_minimal(base_size = 13)
+```
+
+**Interpretasi stabilitas:** Uji bootstrap (B = 500) menghasilkan rata-rata ARI sebesar 0,649 (simpangan baku 0,232) dengan median 0,674. Sebanyak 95% nilai ARI berada pada rentang 0,244 sampai 1,000. Rata-rata dan median pada kisaran 0,5 sampai 0,8 menunjukkan stabilitas **sedang**. Histogram memuncak pada nilai 1,0 (keanggotaan klaster identik dengan klaster asli) dan terkonsentrasi pada rentang 0,6 sampai 0,85, tetapi memiliki ekor ke arah nilai rendah (0,2 sampai 0,5), dengan simpangan baku yang cukup besar dan rentang 95% yang lebar. Artinya pola umum klaster (pemisahan Luwu Utara dan Luwu Timur, wilayah berpotensi lahan rendah, dan sentra padi) cukup sering muncul kembali.
+
+Sebagian ketidakstabilan berasal dari ukuran klaster 1 yang sangat kecil (hanya dua kabupaten), bukan semata dari kelemahan metode. Dengan 24 wilayah, sekitar 12% sampel bootstrap tidak memuat kedua kabupaten tersebut sama sekali ((22/24)\^24 ≈ 0,12), sehingga K-Means pada sampel itu tidak dapat membentuk klaster yang sama dan ARI turun. Dengan demikian ekor nilai rendah pada histogram wajar terjadi dan tidak serta-merta berarti klasterisasi tidak layak dipercaya.
+
+# Visualisasi
+
+```{r}
+warna <- c("#F6416C", "#F8C630", "#00E676", "#08D9D6", "#9B5DE5")[1:k_final]
+```
+
+## Peta Klasterisasi
+
+Letakkan file `sulsel.zip` (shapefile batas kabupaten/kota Sulawesi Selatan) di folder yang sama dengan file `.Rmd` ini. Zip berisi 24 poligon dengan kolom nama wilayah `kab_kota` dan CRS WGS 84. Penulisan nama di peta berbeda dari data pada dua wilayah ("Pangkajene Kepulauan" dan "Kota Pare Pare"), sehingga pencocokan memakai kunci nama yang sudah dinormalisasi.
+
+```{r peta, fig.width=7, fig.height=9}
+library(sf)
+
+# 1. Ekstrak zip dan baca file .shp (file sampah dari zip Mac diabaikan)
+cat("Folder kerja:", getwd(), "\n")
+if (!file.exists("sulsel.zip")) {
+  stop("sulsel.zip tidak ditemukan di folder kerja di atas. ",
+       "Letakkan zip di folder yang sama dengan file .Rmd, atau ubah nama/path pada baris unzip().")
+}
+unzip("sulsel.zip", exdir = "shp_sulsel", overwrite = TRUE)
+
+# cari semua .shp di dalam folder hasil ekstrak (file sampah dari zip Mac diabaikan)
+f <- list.files("shp_sulsel", pattern = "\\.shp$", full.names = TRUE,
+                recursive = TRUE, ignore.case = TRUE)
+f <- f[!grepl("__MACOSX", f) & !startsWith(basename(f), "._")]
+if (length(f) == 0) {
+  stop("Tidak ada file .shp di shp_sulsel. Isi folder: ",
+       paste(list.files("shp_sulsel", recursive = TRUE), collapse = "; "))
+}
+f   # file .shp yang dibaca
+peta_sf <- st_read(f[1], quiet = TRUE) %>% st_make_valid()
+nrow(peta_sf)   # harus 24
+names(peta_sf)
+
+# 2. Kunci pencocokan nama: huruf besar, tanpa awalan KABUPATEN/KOTA, tanpa kata "DAN", tanpa spasi
+norm <- function(x) {
+  x %>% as.character() %>% str_to_upper() %>%
+    str_remove("^(KABUPATEN|KAB\\.|KOTA)\\s+") %>%
+    str_remove_all("\\bDAN\\b") %>%
+    str_remove_all("[^A-Z]")
+}
+peta_sf  <- peta_sf  %>% mutate(kunci = norm(kab_kota))
+hasil_km <- hasil_km %>% mutate(kunci = norm(Wilayah))
+
+setdiff(hasil_km$kunci, peta_sf$kunci)   # harus kosong
+setdiff(peta_sf$kunci, hasil_km$kunci)   # harus kosong
+
+# 3. Gabungkan dan petakan
+peta <- peta_sf %>% left_join(hasil_km %>% select(kunci, cluster_km), by = "kunci")
+
+# peta bersih: tanpa sumbu, grid, dan kotak (theme_void)
+# label memakai ggrepel agar semua nama tampil tanpa saling menimpa
+# (jika belum terpasang: install.packages("ggrepel"))
+library(ggrepel)
+
+ggplot(peta) +
+  geom_sf(aes(fill = factor(cluster_km)), color = "grey25", linewidth = 0.2) +
+  geom_text_repel(aes(label = str_remove(kab_kota, "^Kota "), geometry = geometry),
+                  stat = "sf_coordinates", size = 2.6,
+                  min.segment.length = 0, segment.color = "grey40", segment.size = 0.2,
+                  max.overlaps = Inf, seed = 123) +
+  scale_fill_manual(values = warna, name = "Klaster", na.value = "grey85") +
+  labs(title = "Peta Klaster Karakteristik Pertanian\nKabupaten/Kota di Sulawesi Selatan (K-Means)") +
+  theme_void(base_size = 11) +
+  theme(plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+        legend.position = "right")
+```
+
+**Interpretasi:** Peta menunjukkan pola spasial yang jelas. Klaster 1 (Luwu Utara dan Luwu Timur) berada berdampingan di bagian utara provinsi, sejalan dengan kawasan hutan negara dan perkebunan yang luas di wilayah tersebut. Klaster 3 (sentra padi dan lahan kering beragam) terkonsentrasi di bagian tengah hingga utara-barat, yaitu Bone, Wajo, Sidrap, Pinrang, Enrekang, Luwu, Tana Toraja, dan Toraja Utara, ditambah Gowa dan Maros di bagian selatan. Klaster 2 (potensi lahan terbatas) mencakup wilayah di ujung selatan, pesisir barat, serta kota seperti Makassar, Parepare, dan Palopo. Karakter pertanian yang mirip cenderung mengelompok secara geografis, sehingga kebijakan dapat dirancang per kawasan.
+
+## Radar Chart
+
+```{r radar}
+mean_table_km <- hasil_km %>%
+  group_by(cluster_km) %>%
+  summarise(across(all_of(vars_km), mean, na.rm = TRUE))
+
+mean_table_km
+
+# distandarisasi (z-score) agar variabel berskala besar tidak mendominasi grafik
+radar_df_km <- as.data.frame(scale(mean_table_km[, -1]))
+rownames(radar_df_km) <- paste0("Cluster ", mean_table_km$cluster_km)
+
+maxs_km <- apply(radar_df_km, 2, max)
+mins_km <- apply(radar_df_km, 2, min)
+radar_data_km <- rbind(maxs_km, mins_km, radar_df_km)
+
+radarchart(
+  radar_data_km,
+  axistype = 1,
+  pcol = warna, pfcol = alpha(warna, 0.3),
+  plwd = 3, plty = 1,
+  cglcol = "grey80", cglty = 1, cglwd = 0.8,
+  axislabcol = "grey30", vlcex = 0.9,
+  title = "Radar Chart Rata-Rata Indikator Pertanian per Klaster (K-Means)"
+)
+legend("topright", legend = rownames(radar_data_km)[-c(1, 2)],
+       bty = "n", pch = 20, col = warna, text.col = "grey20", cex = 0.9, pt.cex = 1.6)
+```
+
+**Interpretasi:** Tabel menampilkan rata-rata asli setiap variabel per klaster, sedangkan radar chart memakai nilai terstandarisasi agar variabel berskala besar tidak mendominasi. Klaster 1 menjulur ke arah hutan negara (X10), perkebunan (X7), dan produktivitas (X2). Klaster 3 menjulur ke arah luas panen (X1), tegal (X5), ladang (X6), hutan rakyat (X8), dan padang rumput (X9). Klaster 2 membentuk area paling kecil di dekat pusat, yang berarti nilainya relatif rendah pada hampir semua indikator. Bentuk radar yang berbeda antarklaster menegaskan bahwa ketiganya memiliki profil karakteristik yang khas. Karena standardisasi dilakukan pada tiga rata-rata klaster, radar ini hanya untuk membandingkan bentuk profil, bukan besaran absolut.
+
+## Barplot Klaster
+
+```{r barplot}
+cluster_count <- table(hasil_km$cluster_km)
+
+bp <- barplot(cluster_count,
+              main = "Jumlah Kabupaten/Kota per Klaster",
+              xlab = "Klaster", ylab = "Jumlah Kabupaten/Kota",
+              col  = warna,
+              ylim = c(0, max(cluster_count) + 2))
+text(x = bp, y = cluster_count / 2, labels = cluster_count, cex = 1.2, font = 2, col = "black")
+```
+
+**Interpretasi:** Klaster 2 adalah yang terbesar dengan 12 kabupaten/kota (50%), disusul klaster 3 dengan 10 kabupaten/kota (sekitar 42%), dan klaster 1 dengan 2 kabupaten (sekitar 8%). Sebagian besar wilayah Sulawesi Selatan berada pada kelompok berlahan terbatas atau sentra padi, sedangkan kelompok berbasis hutan dan perkebunan merupakan kasus khusus yang jumlahnya sedikit.
+
+## Boxplot per Klaster
+
+```{r boxplot-klaster}
+data_long_km <- hasil_km %>%
+  pivot_longer(cols = all_of(vars_km), names_to = "variabel", values_to = "value")
+
+ggplot(data_long_km, aes(x = factor(cluster_km), y = value, fill = factor(cluster_km))) +
+  geom_boxplot(alpha = 0.8, outlier.color = "black") +
+  facet_wrap(~ variabel, scales = "free_y") +
+  scale_fill_manual(values = setNames(warna, as.character(1:k_final))) +
+  theme_minimal(base_size = 13) +
+  labs(title = "Boxplot Variabel per Klaster (K-Means)", x = "Klaster K-Means", y = "Nilai", fill = "Klaster")
+```
+
+**Interpretasi:** Boxplot per variabel memperlihatkan perbedaan sebaran antarklaster. Pada X10 (hutan negara) dan X7 (perkebunan), klaster 1 berada jauh di atas klaster lain. Pada X1 (luas panen), X5, X6, dan X9, klaster 3 memiliki median tertinggi, sedangkan klaster 2 konsisten rendah. Pada X8 (hutan rakyat), klaster 1 dan klaster 3 sebanding. Pada X2 (produktivitas), kotak klaster 2 dan klaster 3 saling tumpang tindih di sekitar nilai yang hampir sama, sehingga produktivitas bukan pembeda utama kedua klaster tersebut. Klaster 1 hanya berisi dua wilayah sehingga kotaknya sangat sempit atau berupa garis dan tidak dapat dibaca sebagai sebaran. Beberapa titik pencilan tetap muncul di dalam klaster 2 dan 3, menandakan masih ada keragaman internal.
+
+## Heatmap
+
+```{r heatmap, fig.height=8}
+heat_long_km <- hasil_km %>%
+  mutate(across(all_of(vars_km), ~ as.numeric(scale(.x)))) %>%
+  pivot_longer(cols = all_of(vars_km), names_to = "variabel", values_to = "value") %>%
+  arrange(cluster_km, Wilayah) %>%
+  mutate(Wilayah = factor(Wilayah, levels = unique(Wilayah)),
+         variabel = factor(variabel, levels = vars_km))
+
+ggplot(heat_long_km, aes(x = variabel, y = Wilayah, fill = value)) +
+  geom_tile(color = "white") +
+  scale_fill_gradient2(low = "#3B82F6", mid = "#F8F9FA", high = "#F6416C", midpoint = 0, name = "Z-score") +
+  facet_grid(cluster_km ~ ., scales = "free_y", space = "free_y") +
+  labs(title = "Heatmap Indikator Pertanian per Kabupaten/Kota\nBerdasarkan Klaster K-Means",
+       x = "Variabel", y = "Kabupaten/Kota") +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1),
+        strip.background = element_rect(fill = "#FFE082", color = NA),
+        strip.text = element_text(face = "bold"))
+```
+
+**Interpretasi:** Heatmap menampilkan z-score tiap wilayah. Merah berarti di atas rata-rata provinsi dan biru berarti di bawah rata-rata. Blok klaster 1 tampak merah pekat pada hutan negara (X10) dan perkebunan (X7), serta pada produktivitas (X2). Blok klaster 3 didominasi warna merah pada luas panen dan jenis lahan kering (tegal, ladang, hutan rakyat, padang rumput), dengan intensitas yang bervariasi antarwilayah. Blok klaster 2 didominasi warna biru hampir di semua kolom, kecuali produktivitas yang mendekati rata-rata. Pola blok warna yang cukup konsisten dalam tiap klaster mendukung pengelompokan. Wilayah yang warnanya menyimpang dari blok, seperti Maros, Sidenreng Rappang, dan Toraja Utara pada klaster 3 (silhouette negatif), menunjukkan karakter transisi.
+
+# Interpretasi Visualisasi
+
+Ringkasan karakteristik setiap klaster berdasarkan seluruh hasil di atas:
+
+-   **Klaster 1, hutan negara dan perkebunan (Luwu Utara, Luwu Timur):** hutan negara sekitar 8 kali rata-rata provinsi dan perkebunan sekitar 2 kali lipat. Produktivitas padi tertinggi (sekitar 58,6) meskipun luas panen di bawah rata-rata (rasio 0,83). Ekonomi pertaniannya bertumpu pada perkebunan dan kawasan hutan, sedangkan padi lebih intensif per hektare, bukan lebih luas.
+-   **Klaster 2, potensi lahan terbatas (12 wilayah: Selayar, Bulukumba, Bantaeng, Jeneponto, Takalar, Sinjai, Pangkep, Barru, Soppeng, Makassar, Parepare, Palopo):** hampir semua jenis lahan jauh di bawah rata-rata (rasio 0,2 sampai 0,6), sedangkan produktivitas mendekati rata-rata (0,98). Keterbatasannya ada pada luas lahan, bukan kemampuan budidaya. Kelompok ini mencakup daerah kepulauan, perkotaan, dan lahan sempit.
+-   **Klaster 3, sentra padi dan lahan kering beragam (10 wilayah: Gowa, Maros, Bone, Wajo, Sidrap, Pinrang, Enrekang, Luwu, Tana Toraja, Toraja Utara):** luas panen sekitar 1,67 kali rata-rata provinsi serta ladang, padang rumput, tegal, dan hutan rakyat tertinggi atau sangat tinggi. Produktivitas sama dengan rata-rata (1,00), jadi keunggulannya ada pada skala lahan, bukan efisiensi.
+-   **Temuan lintas klaster:** produktivitas hampir tidak membedakan klaster 2 dan 3, sehingga kesenjangan antarwilayah lebih banyak berkaitan dengan ketersediaan dan jenis lahan daripada kemampuan budidaya.
+-   **Kualitas dan stabilitas:** struktur tiga klaster memiliki silhouette tertinggi pada k = 3, tetapi nilainya hanya sekitar 0,285 (struktur lemah), dengan klaster 3 paling longgar (sekitar 0,07). Kecocokan dengan Ward tinggi (ARI sekitar 0,84; hanya Barru yang berbeda) dan stabilitas bootstrap sedang (rata-rata ARI 0,649). Ketidakstabilan terutama dipengaruhi ukuran klaster 1 yang hanya dua wilayah.
+
+## Implikasi
+
+Berdasarkan karakteristik klaster di atas, implikasi kebijakan yang dapat dipertimbangkan:
+
+-   **Klaster 1:** kebijakan pangan diarahkan pada intensifikasi, bukan perluasan lahan; kebijakan tata ruang dan kehutanan lebih relevan; perlu dijaga agar ekspansi perkebunan tidak menggerus sawah.
+-   **Klaster 2:** peningkatan produksi lebih realistis lewat intensifikasi (varietas, irigasi, pola tanam); wilayah perkotaan secara struktural memiliki peran pertanian yang kecil; kelompok ini paling bergantung pada pasokan pangan dari klaster 3.
+-   **Klaster 3:** penopang produksi padi provinsi sehingga paling berdampak bila terjadi gangguan seperti kekeringan atau alih fungsi lahan; produktivitas rata-rata menyisakan ruang peningkatan hasil per hektare; keragaman lahan kering membuka peluang diversifikasi seperti peternakan atau agroforestri.
+
+# Kesimpulan
+
+1.  Dari 11 indikator awal, 8 indikator dipertahankan (X1, X2, X5, X6, X7, X8, X9, X10). X3 dan X4 dibuang karena redundan terhadap luas panen dan produktivitas (X4 hanya konversi tetap dari X3), dan X11 dibuang karena merupakan total dari komponen X5 sampai X10. Setelah seleksi tidak ada lagi multikolinearitas yang serius.
+2.  Jumlah klaster optimal adalah **tiga** berdasarkan nilai rata-rata silhouette tertinggi pada k = 3 (sekitar 0,285). Nilai ini tergolong lemah dan selisihnya tipis dengan k lain, sehingga hasil bersifat indikatif.
+3.  Algoritma K-Means membentuk tiga klaster: **klaster 1** (2 wilayah: Luwu Utara dan Luwu Timur) bercirikan hutan negara dan perkebunan sangat luas dengan produktivitas tertinggi; **klaster 2** (12 wilayah) bercirikan potensi lahan terbatas dengan produktivitas mendekati rata-rata; **klaster 3** (10 wilayah) bercirikan sentra padi dengan luas panen dan lahan kering yang besar dengan produktivitas rata-rata.
+4.  Perbedaan antarwilayah lebih banyak ditentukan oleh ketersediaan dan jenis lahan daripada produktivitas, karena produktivitas klaster 2 dan klaster 3 hampir sama.
+5.  Hasil K-Means sangat sejalan dengan Ward (ARI sekitar 0,84; hanya Barru yang berbeda), dan uji bootstrap menunjukkan stabilitas sedang (rata-rata ARI 0,649), dengan ketidakstabilan yang sebagian besar bersumber dari klaster 1 yang sangat kecil. Maros, Sidenreng Rappang, dan Toraja Utara berada di perbatasan klaster (silhouette negatif).
+6.  Secara spasial, klaster membentuk pola kawasan yang jelas, sehingga kebijakan dapat dibedakan per kelompok: intensifikasi dan penataan ruang pada klaster 1, intensifikasi serta pengamanan pasokan pada klaster 2, dan perlindungan lahan serta peningkatan hasil per hektare pada klaster 3.
+
+**Keterbatasan:** data hanya mencakup 24 kabupaten/kota pada periode tahun 2025, ukuran klaster 1 sangat kecil, dan K-Means peka terhadap pencilan. Penelitian lanjutan dapat membandingkan dengan K-Medoids yang lebih tahan terhadap pencilan.
