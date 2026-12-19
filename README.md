@@ -47,6 +47,7 @@ Analisis mencakup 24 kabupaten/kota di Sulawesi Selatan menggunakan data pertani
   <tr>
     <td style="width: 160px; text-align: center; padding: 15px;">
       <img src="Image/Logo_BPS.png" alt="Logo BPS" width="120"><br>
+     <img src="Image/Sulsel Dalam Angka 2026.png" alt="Logo BPS" width="120"><br>
     </td>
     <td style="vertical-align: middle; padding: 12px 20px; font-size: 15px;">
       📌 <b>Sumber Data:</b> Badan Pusat Statistik (BPS) – Provinsi Sulawesi Selatan<br>
@@ -349,3 +350,26 @@ Klaster 3: penopang produksi padi provinsi sehingga paling berdampak bila terjad
 
 6️⃣ Secara spasial, klaster membentuk pola kawasan yang jelas, sehingga kebijakan dapat dibedakan per kelompok: intensifikasi dan penataan ruang pada klaster 1, intensifikasi serta pengamanan pasokan pada klaster 2, dan perlindungan lahan serta peningkatan hasil per hektare pada klaster 3.
 
+# 👥 **Tim Penyusun: Kelompok 9**
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="img/Zain.png" width="220"><br>
+        <strong>Zainal Mu'arif</strong><br>
+        M0501261023
+      </td>
+      <td align="center">
+        <img src="img/Latifa.png" width="220"><br>
+        <strong>A. Rifkah Latifa Ilham</strong><br>
+        M0501261073
+      </td>
+      <td align="center">
+        <img src="img/Fina.png" width="220"><br>
+        <strong>Asiyah Safinatunnajah</strong><br>
+        M0501261010
+      </td>
+    </tr>
+  </table>
+</div>
