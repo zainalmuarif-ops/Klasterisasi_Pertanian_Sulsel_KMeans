@@ -112,7 +112,7 @@ Analisis dilakukan dengan R dan paket tidyverse, readxl, cluster, factoextra, Pe
 10. Visualisasi dan interpretasi: peta, radar chart, barplot, boxplot per klaster, dan heatmap. <br>
 
 <div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
-  <img src="Image/flowchart_analisis.png" style="width:50%; max-width:40px;">
+  <img src="Image/flowchart analisis.png">
 </div>
 
 # 📚 **Hasil dan Pembahasan**
@@ -278,7 +278,7 @@ Sebagian ketidakstabilan berasal dari ukuran klaster 1 yang sangat kecil (hanya 
 # 🗺️ **Peta Klaster**
 
 <div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
-  <img src="Image/Peta Klaster.png" style="width:50%; max-width:40px;">
+  <img src="Image/Peta Klasterr.png" style="width:50%; max-width:40px;">
 </div>
 
 Peta menunjukkan pola spasial yang jelas. Klaster 1 (Luwu Utara dan Luwu Timur) berada berdampingan di bagian utara provinsi, sejalan dengan kawasan hutan negara dan perkebunan yang luas di wilayah tersebut. Klaster 3 (sentra padi dan lahan kering beragam) terkonsentrasi di bagian tengah hingga utara-barat, yaitu Bone, Wajo, Sidrap, Pinrang, Enrekang, Luwu, Tana Toraja, dan Toraja Utara, ditambah Gowa dan Maros di bagian selatan. Klaster 2 (potensi lahan terbatas) mencakup wilayah di ujung selatan, pesisir barat, serta kota seperti Makassar, Parepare, dan Palopo. Karakter pertanian yang mirip cenderung mengelompok secara geografis, sehingga kebijakan dapat dirancang per kawasan
@@ -348,7 +348,11 @@ Klaster 3: penopang produksi padi provinsi sehingga paling berdampak bila terjad
 
 5️⃣ Hasil K-Means sejalan dengan Ward (ARI sekitar 0,84; hanya Barru yang berbeda), dan uji bootstrap menunjukkan stabilitas sedang (rata-rata ARI 0,649), dengan ketidakstabilan yang sebagian besar bersumber dari klaster 1 yang sangat kecil. Maros, Sidenreng Rappang, dan Toraja Utara berada di perbatasan klaster (silhouette negatif). <br>
 
-6️⃣ Secara spasial, klaster membentuk pola kawasan yang jelas, sehingga kebijakan dapat dibedakan per kelompok: intensifikasi dan penataan ruang pada klaster 1, intensifikasi serta pengamanan pasokan pada klaster 2, dan perlindungan lahan serta peningkatan hasil per hektare pada klaster 3.
+6️⃣ Secara spasial, klaster membentuk pola kawasan yang jelas, sehingga kebijakan dapat dibedakan per kelompok: intensifikasi dan penataan ruang pada klaster 1, intensifikasi serta pengamanan pasokan pada klaster 2, dan perlindungan lahan serta peningkatan hasil per hektare pada klaster 3. <br>
+
+### 🔍 **Keterbatasan**
+Data mencakup 24 kabupaten/kota pada satu periode yakni tahun 2025, ukuran klaster 1 sangat kecil, dan K-Means peka terhadap pencilan. Penelitian lanjutan dapat membandingkan dengan K-Medoids atau DBSCAN yang lebih tahan terhadap pencilan.
+
 
 # 👥 **Tim Penyusun: Kelompok 9**
 
@@ -375,5 +379,5 @@ Klaster 3: penopang produksi padi provinsi sehingga paling berdampak bila terjad
 </div>
 
 <footer>
-  <p>Lisensi: All Rights Reserved • IPB University, 2026</p>
+  <p>Lisensi: All Rights Reserved 🌐 Departement of Statistics and Data Science • IPB University, 2026</p>
 </footer>
