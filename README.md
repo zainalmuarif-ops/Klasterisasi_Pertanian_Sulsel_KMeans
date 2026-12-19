@@ -1,8 +1,8 @@
-<p align="center">
-  <img src="Image/Banner.png" width="100%">
-</p>
- 
 <h1 align="center">🌾Klasterisasi Karakteristik Pertanian Kabupaten/Kota di Sulawesi Selatan Berdasarkan Indikator Panen dan Struktur Penggunaan Lahan dengan Algoritma K-Means</h1>
+ 
+ <p align="center">
+  <img src="Image/Bannerr.png" width="100%">
+</p>
  
 <p align="center"><i>Tim Penyusun : Kelompok 9</i></p>
  
