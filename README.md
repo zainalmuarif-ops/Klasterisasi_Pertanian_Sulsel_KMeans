@@ -112,7 +112,7 @@ Analisis dilakukan dengan R dan paket tidyverse, readxl, cluster, factoextra, Pe
 10. Visualisasi dan interpretasi: peta, radar chart, barplot, boxplot per klaster, dan heatmap. <br>
 
 <div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
-  <img src="Image/flowchart analisis.png">
+  <img src="Image/flowchart analisis.png" style="width:80%; max-width:70px;">
 </div>
 
 # 📚 **Hasil dan Pembahasan**
@@ -178,7 +178,7 @@ X11 (Lahan Pertanian Bukan Sawah): merupakan total, sehingga mengulang komponenn
 
 Setelah seleksi, korelasi maksimum antarvariabel adalah 0.68 dan VIF terbesar adalah 3.47. Seluruh VIF berada di bawah batas 10 (bahkan di bawah 5), sehingga tidak ada lagi masalah multikolinearitas yang serius. Karena itu K-Means dijalankan langsung pada data terstandarisasi.
 
-# 🌏 **K_Means Clustering**
+# 🌏 **K-Means Clustering**
 # 🧩 **Standarisasi Data**
 Variabel berbeda skala sangat jauh (misalnya X2 berkisar puluhan, X10 ratusan ribu), sehingga data harus distandarisasi (z-score) sebelum K-Means.
 
