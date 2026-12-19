@@ -356,20 +356,24 @@ Klaster 3: penopang produksi padi provinsi sehingga paling berdampak bila terjad
   <table>
     <tr>
       <td align="center">
-        <img src="img/Zain.png" width="220"><br>
+        <img src="Image/Zain.png" width="220"><br>
         <strong>Zainal Mu'arif</strong><br>
         M0501261023
       </td>
       <td align="center">
-        <img src="img/Latifa.png" width="220"><br>
+        <img src="Image/Latifa.png" width="220"><br>
         <strong>A. Rifkah Latifa Ilham</strong><br>
         M0501261073
       </td>
       <td align="center">
-        <img src="img/Fina.png" width="220"><br>
+        <img src="Image/Fina.png" width="220"><br>
         <strong>Asiyah Safinatunnajah</strong><br>
         M0501261010
       </td>
     </tr>
   </table>
 </div>
+
+<footer>
+  <p>Lisensi: All Rights Reserved • IPB University, 2026</p>
+</footer>
