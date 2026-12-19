@@ -234,3 +234,118 @@ Grafik memproyeksikan data ke dua komponen utama; Dim1 menjelaskan sekitar 42,5%
 </div>
 
 Rata-rata silhouette K-Means (k = 3) adalah 0.285, termasuk kategori lemah namun masih dapat diterima. Rata-rata silhouette per klaster (urutan klaster 1, 2, 3) berturut-turut adalah 0.306; 0.464; 0.066. Klaster 2 paling padat dan terpisah (sekitar 0,46). Klaster 1 (sekitar 0,31) perlu dibaca hati-hati karena hanya beranggotakan dua wilayah. Klaster 3 sangat lemah (sekitar 0,07), yang berarti anggotanya beragam dan sebagian berdekatan dengan klaster lain. Tabel terakhir menampilkan tiga wilayah bersilhouette negatif, semuanya anggota klaster 3: Maros, Sidenreng Rappang, dan Toraja Utara. Ketiganya berada di perbatasan sehingga kemungkinan lebih mirip dengan klaster lain pada sebagian indikator, dan layak dipandang sebagai wilayah transisi.
+
+# 🏘️ **Profil Klaster**
+
+| Klaster | Wilayah | X1 | X2 | X5 | X6 | X7 | X8 | X9 | X10 |
+|---------|---------| ---| ---| ---| ---| ---| ---| ---| ---|
+| 1 | Luwu Utara dan Luwu Timur | 36078 | 58.6 | 22345 | 2865 | 46569 | 17100 | 2554 | 392222 |
+| 2 | Kepulauan Selayar, Bulukumba, Bantaeng, Jeneponto, Takalar, Sinjai, Pangkajene Dan Kepulauan, Barru, Soppeng, Kota Makassar, Kota Parepare, dan Kota Palopo | 20525 | 50.5 | 11489 | 1264 | 12400 | 3624 | 1110 | 10135 |
+| 3 | Gowa, Maros, Bone, Wajo, Sidenreng Rappang, Pinrang, Enrekang, Luwu, Tana Toraja, dan Toraja Utara  | 72325 | 51.3 | 29769 | 6683 | 27089 | 17540 | 6956 | 26743 |
+
+Rasio terhadap rata-rata provinsi memudahkan pembacaan karakter klaster.
+
+***Klaster 1:*** hutan negara sekitar 8 kali dan perkebunan sekitar 2 kali rata-rata provinsi, produktivitas tertinggi (sekitar 58,6), tetapi luas panen di bawah rata-rata (rasio 0,83). <br>
+
+***Klaster 2:*** hampir semua jenis lahan jauh di bawah rata-rata (rasio 0,2 sampai 0,6), sedangkan produktivitas mendekati rata-rata (0,98). <br>
+
+***Klaster 3:*** luas panen sekitar 1,67 kali rata-rata provinsi, dengan ladang, padang rumput, tegal, dan hutan rakyat tertinggi atau sangat tinggi, dan produktivitas sama dengan rata-rata (1,00). <br>
+
+# 📂 **Hierarchical Clustering (Ward) - Pembanding**
+Sebagai pembanding, dilakukan hierarchical clustering dengan metode Ward pada data yang sama. Metode average dan single tidak dipakai karena cenderung membentuk satu klaster besar (efek chaining).
+
+<div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
+  <img src="Image/Dendogram Ward.png" style="width:50%; max-width:40px;">
+</div>
+
+Dendrogram Ward yang dipotong pada k = 3 membentuk tiga kelompok. Tabel silang membandingkan keanggotaan klaster K-Means dengan Ward; sel yang terkonsentrasi pada satu kolom per baris menandakan kedua metode memberi pengelompokan yang sejalan. Hanya satu wilayah yang berbeda penempatannya, yaitu Barru: pada K-Means masuk klaster 2, sedangkan pada Ward bergabung dengan kelompok sentra padi. Nilai ARI antara K-Means dan Ward sebesar 0.842 (1 berarti identik, mendekati 0 berarti hanya sebanding dengan acak), yang menunjukkan tingkat kesepakatan tinggi antara kedua metode. Semakin tinggi kesepakatan, semakin kuat bukti bahwa struktur tiga klaster bukan artefak dari algoritma tertentu.
+
+Jumlah klaster yang dipakai pada pembanding ini sama dengan K-Means, yaitu k = 3.
+
+# 🪜 **Uji Stabilitas Klaster dengan Bootstrap**
+Prosedurnya yakni dengan mengambil sampel bootstrap wilayah (dengan pengembalian), dan jalankan K-Means pada sampel, kemudian menetapkan seluruh 24 wilayah ke pusat klaster terdekat. Hasilnya dibandingkan dengan klaster asli memakai Adjusted Rand Index (ARI). ARI mendekati 1 berarti klaster stabil.
+
+<div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
+  <img src="Image/Distribusi ARI Bootstrap.png" style="width:50%; max-width:40px;">
+</div>
+
+Uji bootstrap (B = 500) menghasilkan rata-rata ARI sebesar 0,649 (simpangan baku 0,232) dengan median 0,674. Sebanyak 95% nilai ARI berada pada rentang 0,244 sampai 1,000. Rata-rata dan median pada kisaran 0,5 sampai 0,8 menunjukkan stabilitas sedang. Histogram memuncak pada nilai 1,0 (keanggotaan klaster identik dengan klaster asli) dan terkonsentrasi pada rentang 0,6 sampai 0,85, tetapi memiliki ekor ke arah nilai rendah (0,2 sampai 0,5), dengan simpangan baku yang cukup besar dan rentang 95% yang lebar. Artinya pola umum klaster (pemisahan Luwu Utara dan Luwu Timur, wilayah berpotensi lahan rendah, dan sentra padi) cukup sering muncul kembali.
+
+Sebagian ketidakstabilan berasal dari ukuran klaster 1 yang sangat kecil (hanya dua kabupaten), bukan semata dari kelemahan metode. Dengan 24 wilayah, sekitar 12% sampel bootstrap tidak memuat kedua kabupaten tersebut sama sekali ((22/24)^24 ≈ 0,12), sehingga K-Means pada sampel itu tidak dapat membentuk klaster yang sama dan ARI turun. Dengan demikian ekor nilai rendah pada histogram wajar terjadi dan tidak serta-merta berarti klasterisasi tidak layak dipercaya.
+
+# 🎨 **Visualisasi**
+# 🗺️ **Peta Klaster**
+
+<div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
+  <img src="Image/Peta Klaster.png" style="width:50%; max-width:40px;">
+</div>
+
+Peta menunjukkan pola spasial yang jelas. Klaster 1 (Luwu Utara dan Luwu Timur) berada berdampingan di bagian utara provinsi, sejalan dengan kawasan hutan negara dan perkebunan yang luas di wilayah tersebut. Klaster 3 (sentra padi dan lahan kering beragam) terkonsentrasi di bagian tengah hingga utara-barat, yaitu Bone, Wajo, Sidrap, Pinrang, Enrekang, Luwu, Tana Toraja, dan Toraja Utara, ditambah Gowa dan Maros di bagian selatan. Klaster 2 (potensi lahan terbatas) mencakup wilayah di ujung selatan, pesisir barat, serta kota seperti Makassar, Parepare, dan Palopo. Karakter pertanian yang mirip cenderung mengelompok secara geografis, sehingga kebijakan dapat dirancang per kawasan
+
+# 🔮 **Radar Chart**
+
+<div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
+  <img src="Image/Radar Chart.png" style="width:50%; max-width:40px;">
+</div>
+
+Radar chart memakai nilai terstandarisasi agar variabel berskala besar tidak mendominasi. Klaster 1 menjulur ke arah hutan negara (X10), perkebunan (X7), dan produktivitas (X2). Klaster 3 menjulur ke arah luas panen (X1), tegal (X5), ladang (X6), hutan rakyat (X8), dan padang rumput (X9). Klaster 2 membentuk area paling kecil di dekat pusat, yang berarti nilainya relatif rendah pada hampir semua indikator. Bentuk radar yang berbeda antarklaster menegaskan bahwa ketiganya memiliki profil karakteristik yang khas. Karena standardisasi dilakukan pada tiga rata-rata klaster, radar ini hanya untuk membandingkan bentuk profil, bukan besaran absolut.
+
+# 🎲 **Barplot Klaster**
+
+<div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
+  <img src="Image/Barplot Klaster.png" style="width:50%; max-width:40px;">
+</div>
+
+Klaster 2 adalah yang terbesar dengan 12 kabupaten/kota (50%), disusul klaster 3 dengan 10 kabupaten/kota (sekitar 42%), dan klaster 1 dengan 2 kabupaten (sekitar 8%). Sebagian besar wilayah Sulawesi Selatan berada pada kelompok berlahan terbatas atau sentra padi, sedangkan kelompok berbasis hutan dan perkebunan merupakan kasus khusus yang jumlahnya sedikit.
+
+# 🏷️ **Boxplot per Klaster**
+
+<div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
+  <img src="Image/Boxplot Per Klaster.png" style="width:50%; max-width:40px;">
+</div>
+
+Boxplot per variabel memperlihatkan perbedaan sebaran antarklaster. Pada X10 (hutan negara) dan X7 (perkebunan), klaster 1 berada jauh di atas klaster lain. Pada X1 (luas panen), X5, X6, dan X9, klaster 3 memiliki median tertinggi, sedangkan klaster 2 konsisten rendah. Pada X8 (hutan rakyat), klaster 1 dan klaster 3 sebanding. Pada X2 (produktivitas), kotak klaster 2 dan klaster 3 saling tumpang tindih di sekitar nilai yang hampir sama, sehingga produktivitas bukan pembeda utama kedua klaster tersebut. Klaster 1 hanya berisi dua wilayah sehingga kotaknya sangat sempit atau berupa garis dan tidak dapat dibaca sebagai sebaran. Beberapa titik pencilan tetap muncul di dalam klaster 2 dan 3, menandakan masih ada keragaman internal.
+
+# 💥 **Heatmap**
+
+<div align="center" style="background-color:#0f1419; padding:12px; border-radius:8px; width:70%; margin:auto;">
+  <img src="Image/Heatmap Klaster.png" style="width:50%; max-width:40px;">
+</div>
+
+Heatmap menampilkan z-score tiap wilayah. Merah berarti di atas rata-rata provinsi dan biru berarti di bawah rata-rata. Blok klaster 1 tampak merah pekat pada hutan negara (X10) dan perkebunan (X7), serta pada produktivitas (X2). Blok klaster 3 didominasi warna merah pada luas panen dan jenis lahan kering (tegal, ladang, hutan rakyat, padang rumput), dengan intensitas yang bervariasi antarwilayah. Blok klaster 2 didominasi warna biru hampir di semua kolom, kecuali produktivitas yang mendekati rata-rata. Pola blok warna yang cukup konsisten dalam tiap klaster mendukung pengelompokan. Wilayah yang warnanya menyimpang dari blok, seperti Maros, Sidenreng Rappang, dan Toraja Utara pada klaster 3 (silhouette negatif), menunjukkan karakter transisi.
+
+# 🏵️ **Ringkasan Klaster**
+Ringkasan karakteristik setiap klaster berdasarkan seluruh hasil di atas:
+
+🌳***Klaster 1, hutan negara dan perkebunan (Luwu Utara, Luwu Timur):*** hutan negara sekitar 8 kali rata-rata provinsi dan perkebunan sekitar 2 kali lipat. Produktivitas padi tertinggi (sekitar 58,6) meskipun luas panen di bawah rata-rata (rasio 0,83). Ekonomi pertaniannya bertumpu pada perkebunan dan kawasan hutan, sedangkan padi lebih intensif per hektare, bukan lebih luas. <br>
+
+🌱***Klaster 2, potensi lahan terbatas (12 wilayah: Selayar, Bulukumba, Bantaeng, Jeneponto, Takalar, Sinjai, Pangkep, Barru, Soppeng, Makassar, Parepare, Palopo):*** hampir semua jenis lahan jauh di bawah rata-rata (rasio 0,2 sampai 0,6), sedangkan produktivitas mendekati rata-rata (0,98). Keterbatasannya ada pada luas lahan, bukan kemampuan budidaya. Kelompok ini mencakup daerah kepulauan, perkotaan, dan lahan sempit. <br>
+
+🌾***Klaster 3, sentra padi dan lahan kering beragam (10 wilayah: Gowa, Maros, Bone, Wajo, Sidrap, Pinrang, Enrekang, Luwu, Tana Toraja, Toraja Utara):*** luas panen sekitar 1,67 kali rata-rata provinsi serta ladang, padang rumput, tegal, dan hutan rakyat tertinggi atau sangat tinggi. Produktivitas sama dengan rata-rata (1,00), jadi keunggulannya ada pada skala lahan, bukan efisiensi. <br>
+
+📟***Temuan lintas klaster:*** produktivitas hampir tidak membedakan klaster 2 dan 3, sehingga kesenjangan antarwilayah lebih banyak berkaitan dengan ketersediaan dan jenis lahan daripada kemampuan budidaya. <br>
+
+🎳***Kualitas dan stabilitas:*** struktur tiga klaster memiliki silhouette tertinggi pada k = 3, nilai silhouette 0,285, dengan klaster 3 paling longgar (sekitar 0,07). Kecocokan dengan Ward tinggi (ARI sekitar 0,84; hanya Barru yang berbeda) dan stabilitas bootstrap sedang (rata-rata ARI 0,649).
+
+# 🧑🏻‍💻 **Implikasi**
+Berdasarkan karakteristik klaster di atas, implikasi kebijakan yang dapat dipertimbangkan:
+
+Klaster 1: kebijakan pangan diarahkan pada intensifikasi, bukan perluasan lahan; kebijakan tata ruang dan kehutanan lebih relevan; perlu dijaga agar ekspansi perkebunan tidak menggerus sawah. <br>
+
+Klaster 2: peningkatan produksi lebih realistis lewat intensifikasi (varietas, irigasi, pola tanam); wilayah perkotaan secara struktural memiliki peran pertanian yang kecil; kelompok ini paling bergantung pada pasokan pangan dari klaster 3. <br>
+
+Klaster 3: penopang produksi padi provinsi sehingga paling berdampak bila terjadi gangguan seperti kekeringan atau alih fungsi lahan; produktivitas rata-rata menyisakan ruang peningkatan hasil per hektare; keragaman lahan kering membuka peluang diversifikasi seperti peternakan atau agroforestri.
+
+# 🔓 **Kesimpulan**
+1️⃣ Dari 11 indikator awal, 8 indikator dipertahankan (X1, X2, X5, X6, X7, X8, X9, X10). X3 dan X4 dibuang karena redundan terhadap luas panen dan produktivitas (X4 hanya konversi tetap dari X3), dan X11 dibuang karena merupakan total dari komponen X5 sampai X10. Setelah seleksi tidak ada lagi multikolinearitas yang serius. <br>
+
+2️⃣ Jumlah klaster optimal adalah tiga berdasarkan nilai rata-rata silhouette tertinggi pada k = 3 (sekitar 0,285). Nilai ini tergolong lemah dan selisihnya tipis dengan k lain, sehingga hasil bersifat indikatif. <br>
+
+3️⃣ Algoritma K-Means membentuk tiga klaster: klaster 1 (2 wilayah: Luwu Utara dan Luwu Timur) bercirikan hutan negara dan perkebunan sangat luas dengan produktivitas tertinggi; klaster 2 (12 wilayah) bercirikan potensi lahan terbatas dengan produktivitas mendekati rata-rata; klaster 3 (10 wilayah) bercirikan sentra padi dengan luas panen dan lahan kering yang besar dengan produktivitas rata-rata. <br>
+
+4️⃣ Perbedaan antarwilayah lebih banyak ditentukan oleh ketersediaan dan jenis lahan daripada produktivitas, karena produktivitas klaster 2 dan klaster 3 hampir sama. <br>
+
+5️⃣ Hasil K-Means sejalan dengan Ward (ARI sekitar 0,84; hanya Barru yang berbeda), dan uji bootstrap menunjukkan stabilitas sedang (rata-rata ARI 0,649), dengan ketidakstabilan yang sebagian besar bersumber dari klaster 1 yang sangat kecil. Maros, Sidenreng Rappang, dan Toraja Utara berada di perbatasan klaster (silhouette negatif). <br>
+
+6️⃣ Secara spasial, klaster membentuk pola kawasan yang jelas, sehingga kebijakan dapat dibedakan per kelompok: intensifikasi dan penataan ruang pada klaster 1, intensifikasi serta pengamanan pasokan pada klaster 2, dan perlindungan lahan serta peningkatan hasil per hektare pada klaster 3.
+
